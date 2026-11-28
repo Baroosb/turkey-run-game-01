@@ -20,6 +20,16 @@ function fmt(n) {
   return Math.floor(n).toLocaleString('en-US');
 }
 
+/** Draw fn with the canvas scaled about the anchor point (x, y). */
+function withScale(ctx, x, y, s, fn) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.translate(-x, -y);
+  fn();
+  ctx.restore();
+}
+
 export class Game {
   constructor(canvas, input, sound) {
     this.canvas = canvas;
@@ -436,16 +446,25 @@ export class Game {
     // the farmer (drawn behind the turkey when close)
     const farmerX = TURKEY_X - this.gap * 9;
     if (farmerX > -110 && this.state !== 'title') {
-      art.drawFarmer(ctx, farmerX, GROUND, { runPhase: tk.runPhase * 1.15, mode: this.farmerMode() });
+      withScale(ctx, farmerX, GROUND, 1.2, () =>
+        art.drawFarmer(ctx, farmerX, GROUND, { runPhase: tk.runPhase * 1.15, mode: this.farmerMode() }));
     }
 
     // the turkey (blink while invincible)
     const blinkOff = tk.invincibleT > 0 && Math.floor(this.t * 14) % 2 === 0;
-    if (!blinkOff) {
-      art.drawTurkey(ctx, TURKEY_X, GROUND - tk.height, {
-        duck: tk.ducking, grounded: tk.grounded, runPhase: tk.runPhase,
-        flapPhase: this.t, hidden: tk.hidden,
-      });
+    if (this.state === 'title') {
+      // the chase posed either side of the title panel: the farmer winds up
+      // his fork on the left, Gobbles is already running off the right edge
+      withScale(ctx, 84, GROUND, 1.25, () =>
+        art.drawFarmer(ctx, 84, GROUND, { runPhase: this.t * 9, mode: 'windup' }));
+      withScale(ctx, 872, GROUND, 1.5, () =>
+        art.drawTurkey(ctx, 872, GROUND, { grounded: true, runPhase: this.t * 9 }));
+    } else if (!blinkOff) {
+      withScale(ctx, TURKEY_X, GROUND - tk.height, 1.28, () =>
+        art.drawTurkey(ctx, TURKEY_X, GROUND - tk.height, {
+          duck: tk.ducking, grounded: tk.grounded, runPhase: tk.runPhase,
+          flapPhase: this.t, hidden: tk.hidden,
+        }));
     }
     if (tk.hidden) {
       // the cover drawn over him sells the hiding
@@ -681,9 +700,26 @@ export class Game {
     this.sound.stopMusic();
     this.bannerT = 0;
     if (name === 'farm') {
+      // a course seed whose layout lets the barn, a jump and a corn arc
+      // share one frame (seed 7's course never deals that hand)
+      this.world = new World(30);
       this.scroll = 300 * PX_PER_METER;
       this.world.update(this.scroll, 0, 300, ESCAPE_DISTANCE * PX_PER_METER);
       this.aimAtObstacle(['fence', 'hay']);
+      // slide until the red barn is in frame behind the jump too, with no
+      // hay bale under the farmer's feet
+      for (let tries = 0; tries < 600; tries++) {
+        const barnX = ((700 - (this.scroll * 0.5) % 1700) + 1700) % 1700 - 320;
+        const obstacle = this.world.entities.some(
+          (e) => ['fence', 'hay'].includes(e.type) && e.x - this.scroll > TURKEY_X + 90 && e.x - this.scroll < TURKEY_X + 330,
+        );
+        const farmerClear = !this.world.entities.some(
+          (e) => e.type === 'hay' && e.x - this.scroll > 45 && e.x - this.scroll < 175,
+        );
+        if (barnX > 400 && barnX < 620 && obstacle && farmerClear) break;
+        this.scroll += 13;
+        this.world.update(this.scroll, 0, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER);
+      }
       this.turkey.height = 64;
       this.turkey.vy = 130;
       this.turkey.grounded = false;
@@ -696,7 +732,17 @@ export class Game {
       this.stageIndex = 1;
       this.world.update(this.scroll, 1, 1010, ESCAPE_DISTANCE * PX_PER_METER);
       this.aimAtObstacle(['oven']);
-      const oven = this.world.entities.find((e) => Math.abs(e.x - this.scroll - TURKEY_X - 190) < 130 && e.type === 'oven');
+      // slide until the lit window is in frame behind the flaming oven
+      for (let tries = 0; tries < 90; tries++) {
+        const winX = ((420 - (this.scroll * 0.55) % 1500) + 1500) % 1500 - 260;
+        const ovenAhead = this.world.entities.some(
+          (e) => e.type === 'oven' && e.x - this.scroll > TURKEY_X + 60 && e.x - this.scroll < TURKEY_X + 320,
+        );
+        if (winX > 60 && winX < 640 && ovenAhead) break;
+        this.scroll += 43;
+        this.world.update(this.scroll, 1, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER);
+      }
+      const oven = this.world.entities.find((e) => Math.abs(e.x - this.scroll - TURKEY_X - 190) < 200 && e.type === 'oven');
       if (oven) oven.flameClock = 2.6; // full flame
       this.gap = 11;
       this.score = 8640;
@@ -704,11 +750,12 @@ export class Game {
       this.hearts = 2;
       this.frozen = true;
     } else if (name === 'caught') {
-      this.scroll = 1240 * PX_PER_METER;
-      this.stageIndex = 1;
-      this.score = 4310;
-      this.cornEaten = 14;
-      this.runTime = 96.4;
+      // the end comes late, under the dining-room chandeliers
+      this.scroll = 1900 * PX_PER_METER;
+      this.stageIndex = 2;
+      this.score = 7930;
+      this.cornEaten = 26;
+      this.runTime = 132.5;
       this.gap = 2;
       this.endRun('caught', 'He ran you down');
     } else if (name === 'escaped') {

@@ -173,6 +173,25 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
     ctx.fillRect(0, 0, W, g);
     circle(ctx, 836, 84, 40, '#fff3b0');
     circle(ctx, 836, 84, 30, '#ffe66d');
+    // clouds and a skein of geese crossing the morning sky
+    for (let i = 0; i < 3; i++) {
+      const clx = ((i * 430 - (scroll * 0.08) % 1290) + 1290) % 1290 - 180;
+      const cly = 52 + (i % 2) * 44;
+      ellipse(ctx, clx, cly, 44, 13, 'rgba(255,246,229,0.75)');
+      ellipse(ctx, clx + 30, cly + 4, 32, 10, 'rgba(255,246,229,0.6)');
+      ellipse(ctx, clx - 32, cly + 5, 26, 9, 'rgba(255,246,229,0.55)');
+    }
+    ctx.strokeStyle = 'rgba(90,45,20,0.65)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const bx = ((i * 67 - (scroll * 0.22) % 1150) + 1150) % 1150 - 60;
+      const by = 96 + (i % 3) * 26 + Math.sin(t * 2 + i) * 3;
+      ctx.beginPath();
+      ctx.moveTo(bx - 7, by);
+      ctx.quadraticCurveTo(bx - 2, by - 5, bx, by);
+      ctx.quadraticCurveTo(bx + 2, by - 5, bx + 7, by);
+      ctx.stroke();
+    }
     // far hills + autumn trees (slow parallax)
     ctx.fillStyle = '#e07b2a';
     ctx.beginPath();
@@ -206,6 +225,21 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
       rect(ctx, fx, g - 40, 6, 40, '#9c6b30');
     }
     rect(ctx, 0, g - 34, W, 4, '#9c6b30');
+    // pumpkin patch along the fence line (near parallax)
+    for (let i = 0; i < 4; i++) {
+      const px = ((i * 310 + 150 - (scroll * 0.85) % 1240) + 1240) % 1240 - 140;
+      const pr = 13 + (i % 3) * 4;
+      ellipse(ctx, px, g - 8, pr, pr * 0.78, '#e07b2a');
+      ellipse(ctx, px, g - 8, pr * 0.55, pr * 0.72, '#eb8c3a');
+      rect(ctx, px - 2, g - 8 - pr * 0.78 - 4, 4, 6, '#4e7a3a');
+    }
+    // hay bales resting in the field (mid parallax)
+    for (let i = 0; i < 2; i++) {
+      const hx = ((i * 690 + 420 - (scroll * 0.5) % 1380) + 1380) % 1380 - 160;
+      circle(ctx, hx, g - 22, 23, '#e3ac3f');
+      circle(ctx, hx, g - 22, 15, '#eec25e');
+      circle(ctx, hx, g - 22, 7, '#e3ac3f');
+    }
   } else if (stageIndex === 1) {
     rect(ctx, 0, 0, W, H, '#4e342e');
     // tiled wall
@@ -220,21 +254,60 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
     // hanging pans and a window (mid parallax)
-    for (let i = 0; i < 5; i++) {
-      const px = ((i * 260 - (scroll * 0.55) % 1300) + 1300) % 1300 - 140;
+    for (let i = 0; i < 7; i++) {
+      const px = ((i * 190 - (scroll * 0.55) % 1330) + 1330) % 1330 - 140;
       line(ctx, px, 30, px, 58, 3, '#2d1c16');
       circle(ctx, px, 82, 21, '#8d9aa0');
       circle(ctx, px, 82, 15, '#aeb9be');
+    }
+    // a utensil rail: ladles, whisks and spatulas between the pans
+    for (let i = 0; i < 5; i++) {
+      const ux = ((i * 265 + 95 - (scroll * 0.55) % 1325) + 1325) % 1325 - 140;
+      line(ctx, ux, 34, ux, 66, 3, '#2d1c16');
+      if (i % 2 === 0) { ellipse(ctx, ux, 76, 7, 10, '#cfd6da'); }
+      else { line(ctx, ux, 66, ux - 6, 84, 2.5, '#cfd6da'); line(ctx, ux, 66, ux + 6, 84, 2.5, '#cfd6da'); line(ctx, ux, 66, ux, 86, 2.5, '#cfd6da'); }
+    }
+    // a long shelf of preserving jars catching the window light
+    for (let s = 0; s < 2; s++) {
+      const shx = ((s * 760 + 240 - (scroll * 0.55) % 1520) + 1520) % 1520 - 200;
+      rect(ctx, shx - 10, 196, 250, 7, '#2d1c16');
+      for (let jn = 0; jn < 5; jn++) {
+        const jx = shx + jn * 48;
+        const jarC = ['#c1441e', '#e07b2a', '#7fae4c', '#f2a007', '#8f1d22'][jn];
+        rect(ctx, jx, 168, 30, 28, jarC);
+        rect(ctx, jx + 3, 160, 24, 8, '#8d9aa0');
+        rect(ctx, jx + 4, 172, 7, 18, 'rgba(255,255,255,0.25)');
+      }
     }
     const winX = ((420 - (scroll * 0.55) % 1500) + 1500) % 1500 - 260;
     rect(ctx, winX, 56, 120, 130, '#ffd76e');
     rect(ctx, winX + 8, 64, 104, 114, '#ffe9a8');
     line(ctx, winX + 60, 64, winX + 60, 178, 5, '#ffd76e');
-    // counter silhouettes (near)
+    // counter silhouettes (near), dressed with the tools of the trade
     for (let i = 0; i < 4; i++) {
       const cx0 = ((i * 340 - (scroll * 0.85) % 1360) + 1360) % 1360 - 200;
       rect(ctx, cx0, g - 66, 190, 66, '#3e2723');
       rect(ctx, cx0 - 6, g - 72, 202, 9, '#2d1c16');
+      if (i % 2 === 0) {
+        // chopping board + knife block + a pie cooling, pointedly turkey-free
+        rect(ctx, cx0 + 18, g - 80, 52, 8, '#b5853f');
+        rect(ctx, cx0 + 96, g - 92, 16, 20, '#5d3413');
+        ellipse(ctx, cx0 + 152, g - 76, 21, 8, '#d9a441');
+        ellipse(ctx, cx0 + 152, g - 79, 17, 6, '#e8bc66');
+      } else {
+        // stock pot with steam, and a stack of plates
+        rect(ctx, cx0 + 30, g - 96, 40, 24, '#607d8b');
+        rect(ctx, cx0 + 26, g - 100, 48, 6, '#455a64');
+        ctx.strokeStyle = 'rgba(255,246,229,0.5)';
+        ctx.lineWidth = 2.5;
+        for (let st = 0; st < 2; st++) {
+          ctx.beginPath();
+          ctx.moveTo(cx0 + 42 + st * 14, g - 106);
+          ctx.quadraticCurveTo(cx0 + 38 + st * 14, g - 118, cx0 + 44 + st * 14, g - 128);
+          ctx.stroke();
+        }
+        for (let pl = 0; pl < 3; pl++) ellipse(ctx, cx0 + 140, g - 76 - pl * 6, 24, 5, '#eceff1');
+      }
     }
   } else {
     rect(ctx, 0, 0, W, H, '#263238');
@@ -255,6 +328,16 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
       }
       rect(ctx, cx0 - 52, 66, 104, 4, '#141c1f');
     }
+    // gilt-framed portraits on the wall — every one of them a turkey's ancestor
+    for (let i = 0; i < 3; i++) {
+      const fx0 = ((i * 470 + 130 - (scroll * 0.5) % 1410) + 1410) % 1410 - 200;
+      rect(ctx, fx0, 118, 92, 112, '#8a6d2f');
+      rect(ctx, fx0 + 6, 124, 80, 100, '#4a5d23');
+      circle(ctx, fx0 + 46, 168, 17, '#b26a2e');
+      ellipse(ctx, fx0 + 46, 198, 24, 15, '#a05a24');
+      ellipse(ctx, fx0 + 28, 150, 12, 6, '#c1272d');
+      ellipse(ctx, fx0 + 64, 150, 12, 6, '#e07b2a');
+    }
     // long dining table silhouettes with serving domes (near)
     for (let i = 0; i < 3; i++) {
       const tx = ((i * 520 - (scroll * 0.85) % 1560) + 1560) % 1560 - 260;
@@ -269,6 +352,15 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
       ctx.arc(tx + 200, g - 58, 24, Math.PI, 0);
       ctx.fill();
       ctx.fillStyle = '#263238';
+      // candlesticks with lit flames between the domes
+      for (const cxd of [tx + 148, tx + 252]) {
+        rect(ctx, cxd - 2, g - 84, 4, 26, '#c9973f');
+        ellipse(ctx, cxd, g - 90, 4, 7, '#ffca7a');
+        circle(ctx, cxd, g - 92, 2, '#fff3b0');
+      }
+      // the empty place setting at the head of the table, name card and all
+      ellipse(ctx, tx + 34, g - 60, 15, 4, '#eceff1');
+      rect(ctx, tx + 22, g - 74, 24, 10, '#fff6e5');
     }
   }
 
