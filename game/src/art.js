@@ -286,7 +286,13 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
     for (let y = 0; y < g; y += 64) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
-    // hanging pans and a window (mid parallax)
+    // the window first, in its own band: it ends well above the jar
+    // shelves, and the pans and utensils hang IN FRONT of it
+    const winX = ((420 - (scroll * 0.55) % 1500) + 1500) % 1500 - 260;
+    rect(ctx, winX, 48, 120, 120, '#ffd76e');
+    rect(ctx, winX + 8, 56, 104, 104, '#ffe9a8');
+    line(ctx, winX + 60, 56, winX + 60, 160, 5, '#ffd76e');
+    // hanging pans (mid parallax)
     for (let i = 0; i < 7; i++) {
       const px = ((i * 190 - (scroll * 0.55) % 1330) + 1330) % 1330 - 140;
       line(ctx, px, 30, px, 58, 3, '#2d1c16');
@@ -300,22 +306,18 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
       if (i % 2 === 0) { ellipse(ctx, ux, 76, 7, 10, '#cfd6da'); }
       else { line(ctx, ux, 66, ux - 6, 84, 2.5, '#cfd6da'); line(ctx, ux, 66, ux + 6, 84, 2.5, '#cfd6da'); line(ctx, ux, 66, ux, 86, 2.5, '#cfd6da'); }
     }
-    // a long shelf of preserving jars catching the window light
+    // a long shelf of preserving jars, in the band below the window
     for (let s = 0; s < 2; s++) {
       const shx = ((s * 760 + 240 - (scroll * 0.55) % 1520) + 1520) % 1520 - 200;
-      rect(ctx, shx - 10, 196, 250, 7, '#2d1c16');
+      rect(ctx, shx - 10, 252, 250, 7, '#2d1c16');
       for (let jn = 0; jn < 5; jn++) {
         const jx = shx + jn * 48;
         const jarC = ['#c1441e', '#e07b2a', '#7fae4c', '#f2a007', '#8f1d22'][jn];
-        rect(ctx, jx, 168, 30, 28, jarC);
-        rect(ctx, jx + 3, 160, 24, 8, '#8d9aa0');
-        rect(ctx, jx + 4, 172, 7, 18, 'rgba(255,255,255,0.25)');
+        rect(ctx, jx, 224, 30, 28, jarC);
+        rect(ctx, jx + 3, 216, 24, 8, '#8d9aa0');
+        rect(ctx, jx + 4, 228, 7, 18, 'rgba(255,255,255,0.25)');
       }
     }
-    const winX = ((420 - (scroll * 0.55) % 1500) + 1500) % 1500 - 260;
-    rect(ctx, winX, 56, 120, 130, '#ffd76e');
-    rect(ctx, winX + 8, 64, 104, 114, '#ffe9a8');
-    line(ctx, winX + 60, 64, winX + 60, 178, 5, '#ffd76e');
     // counter silhouettes (near), dressed with the tools of the trade
     for (let i = 0; i < 4; i++) {
       const cx0 = ((i * 340 - (scroll * 0.85) % 1360) + 1360) % 1360 - 200;
