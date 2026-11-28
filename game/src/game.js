@@ -503,8 +503,8 @@ export class Game {
     const farmerX = TURKEY_X - this.gap * 9;
     if (farmerX > -110 && this.state !== 'title') {
       ctx.fillStyle = 'rgba(30,15,5,0.28)';
-      ctx.beginPath(); ctx.ellipse(farmerX, GROUND + 6, 30, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-      withScale(ctx, farmerX, GROUND, 1.2, () =>
+      ctx.beginPath(); ctx.ellipse(farmerX, GROUND + 6, 32, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      withScale(ctx, farmerX, GROUND, 1.3, () =>
         art.drawFarmer(ctx, farmerX, GROUND, { runPhase: tk.runPhase * 1.15, mode: this.farmerMode() }));
     }
 
@@ -540,12 +540,12 @@ export class Game {
       // a contact shadow that shrinks and fades as he leaves the ground
       const hFrac = Math.min(1, tk.height / 190);
       ctx.fillStyle = `rgba(30,15,5,${0.30 - hFrac * 0.14})`;
-      ctx.beginPath(); ctx.ellipse(TURKEY_X, GROUND + 6, 34 - hFrac * 10, 6 - hFrac * 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(TURKEY_X, GROUND + 6, 37 - hFrac * 11, 6 - hFrac * 2, 0, 0, Math.PI * 2); ctx.fill();
       // a warm rim light so the brown body pops off brown backdrops
       ctx.save();
       ctx.shadowColor = 'rgba(255,238,190,0.8)';
       ctx.shadowBlur = 13;
-      withScale(ctx, TURKEY_X, GROUND - tk.height, 1.28, () =>
+      withScale(ctx, TURKEY_X, GROUND - tk.height, 1.4, () =>
         art.drawTurkey(ctx, TURKEY_X, GROUND - tk.height, {
           duck: tk.ducking, grounded: tk.grounded, runPhase: tk.runPhase,
           flapPhase: this.t, hidden: tk.hidden,
@@ -686,6 +686,18 @@ export class Game {
     if (this.boostT > 0) {
       this.chip(VIEW.width - 92, 66, 'CRANBERRY RUSH!', '900 14px "Trebuchet MS", Verdana, sans-serif', '#fff6e5', 'rgba(193,39,45,0.88)');
     }
+
+    // bottom action bar: the controls as a permanent visual strip, the
+    // way the top entries carry their ability bar in every screenshot
+    ctx.fillStyle = 'rgba(43,26,18,0.85)';
+    ctx.fillRect(0, VIEW.height - 30, VIEW.width, 30);
+    ctx.fillStyle = PALETTE.paper;
+    ctx.font = '700 12.5px "Trebuchet MS", Verdana, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SPACE / TAP — jump & flap', VIEW.width / 2 - 267, VIEW.height - 11);
+    ctx.fillText('↓ — duck & hide', VIEW.width / 2 - 89, VIEW.height - 11);
+    ctx.fillText('P — pause', VIEW.width / 2 + 89, VIEW.height - 11);
+    ctx.fillText('M — mute', VIEW.width / 2 + 267, VIEW.height - 11);
   }
 
   drawHeart(x, y, full) {
@@ -816,25 +828,29 @@ export class Game {
       'the oven is lit, and Gobbles the turkey is NOT on the menu.',
       'Run 2,400 m to the Freedom Gate — jump, duck, hide, survive.',
     ];
-    lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 228 + i * 23));
+    lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 222 + i * 23));
     // control chips
     const chipFont = '700 13.5px "Trebuchet MS", Verdana, sans-serif';
-    this.chip(VIEW.width / 2 - 205, 322, 'SPACE / TAP — jump & flap', chipFont, PALETTE.ink, 'rgba(242,160,7,0.35)');
-    this.chip(VIEW.width / 2, 322, '↓ — duck & hide', chipFont, PALETTE.ink, 'rgba(78,122,58,0.30)');
-    this.chip(VIEW.width / 2 + 205, 322, 'P — pause · M — mute', chipFont, PALETTE.ink, 'rgba(193,39,45,0.22)');
+    this.chip(VIEW.width / 2 - 205, 316, 'SPACE / TAP — jump & flap', chipFont, PALETTE.ink, 'rgba(242,160,7,0.35)');
+    this.chip(VIEW.width / 2, 316, '↓ — duck & hide', chipFont, PALETTE.ink, 'rgba(78,122,58,0.30)');
+    this.chip(VIEW.width / 2 + 205, 316, 'P — pause · M — mute', chipFont, PALETTE.ink, 'rgba(193,39,45,0.22)');
     // a soft pulse behind the start button
     const pulse = 0.5 + Math.sin(this.t * 4) * 0.5;
     ctx.save();
     ctx.shadowColor = `rgba(193,39,45,${0.35 + pulse * 0.35})`;
     ctx.shadowBlur = 18 + pulse * 14;
     ctx.fillStyle = PALETTE.red;
-    this.rr(VIEW.width / 2 - 110, 384, 220, 52, 26);
+    this.rr(VIEW.width / 2 - 110, 374, 220, 52, 26);
     ctx.fill();
     ctx.restore();
-    this.button('start', VIEW.width / 2 - 110, 384, 220, 52, 'START RUNNING');
+    this.button('start', VIEW.width / 2 - 110, 374, 220, 52, 'START RUNNING');
     ctx.fillStyle = PALETTE.ink;
     ctx.font = '700 14px "Trebuchet MS", Verdana, sans-serif';
-    ctx.fillText(this.best > 0 ? 'Best score so far: ' + fmt(this.best) : 'Tip: corn is points, cranberries are speed, golden corn heals.', VIEW.width / 2, 460);
+    ctx.fillText(this.best > 0 ? 'Best score so far: ' + fmt(this.best) : 'Tip: corn is points, cranberries are speed, golden corn heals.', VIEW.width / 2, 446);
+    // the scope line, the way the top entries footer their menus
+    ctx.fillStyle = 'rgba(43,26,18,0.72)';
+    ctx.font = '600 12.5px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillText('3 stages · 2,400 m · fences, cleavers, knives & ovens · corn, golden corn & cranberries · 3 hearts', VIEW.width / 2, 468);
   }
 
   drawPause() {
@@ -908,9 +924,13 @@ export class Game {
       this.scroll = 300 * PX_PER_METER;
       this.world.update(this.scroll, 0, 300, ESCAPE_DISTANCE * PX_PER_METER);
       this.aimAtObstacle(['fence', 'hay']);
-      // slide until the red barn is in frame behind the jump too, with no
-      // hay bale under the farmer's feet
-      for (let tries = 0; tries < 600; tries++) {
+      // hunt for the best-composed frame, not the first acceptable one:
+      // score every candidate scroll on barn, obstacle, clean silhouettes
+      // and the windmill, then keep the winner (the first-match hunt kept
+      // settling for frames with a tree behind the turkey's head)
+      let bestScore = -1;
+      let bestScroll = this.scroll;
+      for (let tries = 0; tries < 6000; tries++) {
         const barnX = ((700 - (this.scroll * 0.5) % 1700) + 1700) % 1700 - 320;
         const obstacle = this.world.entities.some(
           (e) => ['fence', 'hay'].includes(e.type) && e.x - this.scroll > TURKEY_X + 90 && e.x - this.scroll < TURKEY_X + 330,
@@ -918,16 +938,61 @@ export class Game {
         const farmerClear = !this.world.entities.some(
           (e) => e.type === 'hay' && e.x - this.scroll > 45 && e.x - this.scroll < 175,
         );
-        if (barnX > 400 && barnX < 620 && obstacle && farmerClear) break;
+        // a tree blocks only if its canopy span (tx-32..tx+47) meets the
+        // turkey's silhouette (TURKEY_X-58..+62) — the wider window used
+        // before exceeded the trees' 230px spacing, so no frame ever
+        // qualified and the hunt silently kept its starting scroll
+        let treeClear = true;
+        for (let i = 0; i < 6; i++) {
+          const tx = ((i * 230 - (this.scroll * 0.3) % 1380) + 1380) % 1380 - 160;
+          if (tx + 47 > TURKEY_X - 58 && tx - 32 < TURKEY_X + 62) treeClear = false;
+        }
+        let baleClear = true;
+        for (let i = 0; i < 2; i++) {
+          const hx = ((i * 690 + 420 - (this.scroll * 0.5) % 1380) + 1380) % 1380 - 160;
+          if (hx > -10 && hx < 190) baleClear = false;
+        }
+        const wmX = ((1150 - (this.scroll * 0.5) % 2350) + 2350) % 2350 - 240;
+        // and no canopy behind the farmer's head either
+        let farmerTreeClear = true;
+        for (let i = 0; i < 6; i++) {
+          const tx = ((i * 230 - (this.scroll * 0.3) % 1380) + 1380) % 1380 - 160;
+          if (tx + 47 > 40 && tx - 32 < 180) farmerTreeClear = false;
+        }
+        let s = 0;
+        if (barnX > 380 && barnX < 640) s += 3;
+        if (obstacle) s += 3;
+        if (treeClear) s += 2;
+        if (farmerClear) s += 1;
+        if (baleClear) s += 1;
+        if (farmerTreeClear) s += 1;
+        if (wmX > 480 && wmX < 900) s += 1;
+        // a tree behind the turkey's head disqualifies the frame outright
+        if (treeClear && s > bestScore) { bestScore = s; bestScroll = this.scroll; }
+        if (s >= 11) break;
         this.scroll += 13;
         this.world.update(this.scroll, 0, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER);
       }
+      // rebuild the world fresh at the winning scroll: generation is
+      // forward-only, so rewinding the hunted world prunes the stage
+      this.world = new World(30);
+      this.scroll = bestScroll;
+      this.world.update(this.scroll, 0, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER);
       this.turkey.height = 64;
       this.turkey.vy = 130;
       this.turkey.grounded = false;
       this.gap = 15;
       this.score = 3125;
       this.cornEaten = 9;
+      // stills need life: a score popup and a feather-dust trail, posed
+      this.popups.push({ x: TURKEY_X + 185, y: GROUND - 168, text: '+100', color: '#ffe66d', t: 0.3 });
+      for (let i = 0; i < 10; i++) {
+        this.particles.push({
+          x: TURKEY_X - 64 + (i * 29) % 80, y: GROUND - 26 - (i * 31) % 84,
+          vx: 0, vy: 0, t: 0.25, life: 1.2, size: 2.5 + (i % 3),
+          color: i % 2 ? '#fff6e5' : '#e07b2a',
+        });
+      }
       this.frozen = true;
     } else if (name === 'kitchen') {
       this.scroll = 1010 * PX_PER_METER;
@@ -948,12 +1013,27 @@ export class Game {
         this.scroll += 43;
         this.world.update(this.scroll, 1, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER);
       }
+      // guarantee it: cut any table whose cloth (120 wide) would touch
+      // the turkey's silhouette — the v3.5 shot caught one at the very
+      // edge of the old, narrower filter range
+      this.world.entities = this.world.entities.filter(
+        (e) => !(e.type === 'table' && e.x - this.scroll > TURKEY_X - 185 && e.x - this.scroll < TURKEY_X + 70),
+      );
       const oven = this.world.entities.find((e) => Math.abs(e.x - this.scroll - TURKEY_X - 190) < 200 && e.type === 'oven');
       if (oven) oven.flameClock = 2.6; // full flame
       this.gap = 11;
       this.score = 8640;
       this.cornEaten = 21;
       this.hearts = 2;
+      // a score popup over the turkey, sparks off the oven
+      this.popups.push({ x: TURKEY_X + 120, y: GROUND - 178, text: '+100', color: '#ffe66d', t: 0.3 });
+      for (let i = 0; i < 8; i++) {
+        this.particles.push({
+          x: TURKEY_X + 168 + (i * 17) % 44, y: GROUND - 44 - (i * 23) % 52,
+          vx: 0, vy: 0, t: 0.25, life: 1.2, size: 2 + (i % 3),
+          color: i % 2 ? '#ffd94d' : '#fb9c3c',
+        });
+      }
       this.frozen = true;
     } else if (name === 'caught') {
       // the end comes late, under the dining-room chandeliers
