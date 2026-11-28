@@ -323,6 +323,25 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
         rect(ctx, jx + 4, 228, 7, 18, 'rgba(255,255,255,0.25)');
       }
     }
+    // a rail of herb bundles, garlic strings and dried chillies filling
+    // the wall band between the shelves and the counters
+    for (let i = 0; i < 5; i++) {
+      const hx2 = ((i * 270 + 60 - (scroll * 0.55) % 1350) + 1350) % 1350 - 140;
+      line(ctx, hx2 - 26, 298, hx2 + 26, 298, 3, '#2d1c16');
+      line(ctx, hx2, 298, hx2, 310, 2, '#2d1c16');
+      if (i % 3 === 0) {
+        ellipse(ctx, hx2, 326, 10, 15, '#4e7a3a');
+        ellipse(ctx, hx2 - 8, 320, 7, 11, '#5d8a46');
+        ellipse(ctx, hx2 + 8, 320, 7, 11, '#446e33');
+      } else if (i % 3 === 1) {
+        circle(ctx, hx2, 316, 6, '#eceff1');
+        circle(ctx, hx2 - 2, 328, 5.5, '#e2e7ea');
+        circle(ctx, hx2 + 2, 339, 5, '#eceff1');
+      } else {
+        ellipse(ctx, hx2 - 4, 322, 3.5, 10, '#c1272d');
+        ellipse(ctx, hx2 + 5, 330, 3.5, 10, '#a51f24');
+      }
+    }
     // counter silhouettes (near), dressed with the tools of the trade
     for (let i = 0; i < 4; i++) {
       const cx0 = ((i * 340 - (scroll * 0.85) % 1360) + 1360) % 1360 - 200;
