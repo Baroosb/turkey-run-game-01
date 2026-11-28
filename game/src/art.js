@@ -171,19 +171,20 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
     rect(ctx, 0, 0, W, H, '#f28c28');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, g);
-    circle(ctx, 836, 84, 40, '#fff3b0');
-    circle(ctx, 836, 84, 30, '#ffe66d');
+    circle(ctx, 836, 84, 48, 'rgba(255,230,140,0.35)');
+    circle(ctx, 836, 84, 31, '#ffdf6b');
+    circle(ctx, 836, 84, 24, '#ffe98a');
     // clouds and a skein of geese crossing the morning sky
-    for (let i = 0; i < 3; i++) {
-      const clx = ((i * 430 - (scroll * 0.08) % 1290) + 1290) % 1290 - 180;
-      const cly = 52 + (i % 2) * 44;
+    for (let i = 0; i < 5; i++) {
+      const clx = ((i * 258 - (scroll * 0.08) % 1290) + 1290) % 1290 - 180;
+      const cly = 52 + (i % 3) * 30;
       ellipse(ctx, clx, cly, 44, 13, 'rgba(255,246,229,0.75)');
       ellipse(ctx, clx + 30, cly + 4, 32, 10, 'rgba(255,246,229,0.6)');
       ellipse(ctx, clx - 32, cly + 5, 26, 9, 'rgba(255,246,229,0.55)');
     }
     ctx.strokeStyle = 'rgba(90,45,20,0.65)';
     ctx.lineWidth = 2;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const bx = ((i * 67 - (scroll * 0.22) % 1150) + 1150) % 1150 - 60;
       const by = 96 + (i % 3) * 26 + Math.sin(t * 2 + i) * 3;
       ctx.beginPath();
@@ -253,11 +254,13 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
       ctx.restore();
       circle(ctx, wmX, g - 172, 6, '#5d3413');
     }
+    // the far fence line: faded and low, so it can never be mistaken for
+    // the solid fence the turkey actually has to jump
     for (let i = 0; i < 9; i++) {
       const fx = ((i * 128 - (scroll * 0.85) % 1152) + 1152) % 1152 - 96;
-      rect(ctx, fx, g - 40, 6, 40, '#9c6b30');
+      rect(ctx, fx, g - 27, 5, 27, 'rgba(140,92,40,0.45)');
     }
-    rect(ctx, 0, g - 34, W, 4, '#9c6b30');
+    rect(ctx, 0, g - 23, W, 3, 'rgba(140,92,40,0.45)');
     // pumpkin patch along the fence line (near parallax)
     for (let i = 0; i < 4; i++) {
       const px = ((i * 310 + 150 - (scroll * 0.85) % 1240) + 1240) % 1240 - 140;
@@ -289,9 +292,11 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
     // the window first, in its own band: it ends well above the jar
     // shelves, and the pans and utensils hang IN FRONT of it
     const winX = ((420 - (scroll * 0.55) % 1500) + 1500) % 1500 - 260;
-    rect(ctx, winX, 48, 120, 120, '#ffd76e');
-    rect(ctx, winX + 8, 56, 104, 104, '#ffe9a8');
-    line(ctx, winX + 60, 56, winX + 60, 160, 5, '#ffd76e');
+    rect(ctx, winX, 48, 120, 120, '#5d4037');
+    rect(ctx, winX + 7, 55, 106, 106, '#ffe9a8');
+    line(ctx, winX + 60, 55, winX + 60, 161, 6, '#5d4037');
+    line(ctx, winX + 7, 108, winX + 113, 108, 6, '#5d4037');
+    rect(ctx, winX - 6, 161, 132, 8, '#4e342e');
     // hanging pans (mid parallax)
     for (let i = 0; i < 7; i++) {
       const px = ((i * 190 - (scroll * 0.55) % 1330) + 1330) % 1330 - 140;
@@ -525,12 +530,15 @@ export function drawChair(ctx, x, groundY) {
 export function drawCorn(ctx, x, y, golden) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(-0.5);
+  ctx.rotate(-0.28);
   ellipse(ctx, 0, 0, 8, 15, golden ? '#ffd700' : '#f6c945');
   ctx.strokeStyle = golden ? '#d9a400' : '#d9a92c';
   ctx.lineWidth = 1.4;
   for (let i = -1; i <= 1; i++) {
     ctx.beginPath(); ctx.moveTo(i * 4.5, -12); ctx.lineTo(i * 4.5, 12); ctx.stroke();
+  }
+  for (let rI = -1; rI <= 1; rI++) {
+    ctx.beginPath(); ctx.moveTo(-6.5, rI * 6); ctx.lineTo(6.5, rI * 6); ctx.stroke();
   }
   ctx.restore();
   // husk leaves

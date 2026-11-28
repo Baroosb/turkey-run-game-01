@@ -456,6 +456,20 @@ export class Game {
 
     art.drawBackdrop(ctx, this.state === 'title' ? 0 : this.stageIndex, this.scroll, this.t);
 
+    // contact shadows first, so everything stands ON the ground
+    for (const e of this.world.entities) {
+      const x = e.x - this.scroll;
+      if (x < -180 || x > VIEW.width + 60) continue;
+      const wdt = { fence: 62, hay: 56, oven: 76, blade: 64, chair: 46, bush: 92, table: 104, gate: 120 }[e.type];
+      if (wdt) {
+        ctx.fillStyle = 'rgba(30,15,5,0.26)';
+        ctx.beginPath(); ctx.ellipse(x + wdt / 2, GROUND + 6, wdt * 0.46, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      } else if ((e.type === 'corn' || e.type === 'golden' || e.type === 'cranberry') && !e.taken) {
+        ctx.fillStyle = 'rgba(30,15,5,0.15)';
+        ctx.beginPath(); ctx.ellipse(x + 11, GROUND + 5, 10, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
     // entities
     for (const e of this.world.entities) {
       const x = e.x - this.scroll;
@@ -488,6 +502,8 @@ export class Game {
     // the farmer (drawn behind the turkey when close)
     const farmerX = TURKEY_X - this.gap * 9;
     if (farmerX > -110 && this.state !== 'title') {
+      ctx.fillStyle = 'rgba(30,15,5,0.28)';
+      ctx.beginPath(); ctx.ellipse(farmerX, GROUND + 6, 30, 5.5, 0, 0, Math.PI * 2); ctx.fill();
       withScale(ctx, farmerX, GROUND, 1.2, () =>
         art.drawFarmer(ctx, farmerX, GROUND, { runPhase: tk.runPhase * 1.15, mode: this.farmerMode() }));
     }
@@ -513,16 +529,28 @@ export class Game {
     if (this.state === 'title') {
       // the chase posed either side of the title panel: the farmer winds up
       // his fork on the left, Gobbles is already running off the right edge
+      ctx.fillStyle = 'rgba(30,15,5,0.28)';
+      ctx.beginPath(); ctx.ellipse(84, GROUND + 6, 34, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(872, GROUND + 6, 40, 6.5, 0, 0, Math.PI * 2); ctx.fill();
       withScale(ctx, 84, GROUND, 1.25, () =>
         art.drawFarmer(ctx, 84, GROUND, { runPhase: this.t * 9, mode: 'windup' }));
       withScale(ctx, 872, GROUND, 1.5, () =>
         art.drawTurkey(ctx, 872, GROUND, { grounded: true, runPhase: this.t * 9 }));
     } else if (!blinkOff) {
+      // a contact shadow that shrinks and fades as he leaves the ground
+      const hFrac = Math.min(1, tk.height / 190);
+      ctx.fillStyle = `rgba(30,15,5,${0.30 - hFrac * 0.14})`;
+      ctx.beginPath(); ctx.ellipse(TURKEY_X, GROUND + 6, 34 - hFrac * 10, 6 - hFrac * 2, 0, 0, Math.PI * 2); ctx.fill();
+      // a warm rim light so the brown body pops off brown backdrops
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,238,190,0.8)';
+      ctx.shadowBlur = 13;
       withScale(ctx, TURKEY_X, GROUND - tk.height, 1.28, () =>
         art.drawTurkey(ctx, TURKEY_X, GROUND - tk.height, {
           duck: tk.ducking, grounded: tk.grounded, runPhase: tk.runPhase,
           flapPhase: this.t, hidden: tk.hidden,
         }));
+      ctx.restore();
     }
     if (tk.hidden) {
       // the cover drawn over him sells the hiding
@@ -626,21 +654,25 @@ export class Game {
       this.drawHeart(VIEW.width - 118 + i * 36, 16, i < this.hearts);
     }
 
-    // farmer gap meter: a rounded danger bar under the strip
+    // farmer gap meter on its own dark chip, so the label and bar stay
+    // readable over any backdrop (and hanging pans can't collide with it)
     const danger = this.gap < 10;
+    ctx.fillStyle = 'rgba(43,26,18,0.55)';
+    this.rr(8, 62, 322, 34, 10);
+    ctx.fill();
     ctx.textAlign = 'left';
     ctx.font = '900 13px "Trebuchet MS", Verdana, sans-serif';
     ctx.fillStyle = danger ? '#ff6b6b' : '#ffd9a0';
     ctx.fillText('FARMER', 16, 84);
     ctx.fillStyle = 'rgba(43,26,18,0.7)';
-    this.rr(84, 71, 196, 15, 7.5);
+    this.rr(84, 71, 232, 15, 7.5);
     ctx.fill();
     const frac = Math.min(1, this.gap / TUNING.maxGap);
     ctx.fillStyle = danger ? PALETTE.red : frac < 0.35 ? PALETTE.gold : PALETTE.green;
-    if (frac > 0.02) { this.rr(86, 73, 192 * frac, 11, 5.5); ctx.fill(); }
+    if (frac > 0.02) { this.rr(86, 73, 228 * frac, 11, 5.5); ctx.fill(); }
     ctx.strokeStyle = 'rgba(255,246,229,0.35)';
     ctx.lineWidth = 1.5;
-    this.rr(84, 71, 196, 15, 7.5);
+    this.rr(84, 71, 232, 15, 7.5);
     ctx.stroke();
     if (danger) {
       ctx.textAlign = 'center';
@@ -718,12 +750,6 @@ export class Game {
     ctx.lineWidth = 3;
     this.rr(x, y, w, h, 18);
     ctx.stroke();
-    // the red ribbon along the panel's foot
-    ctx.save();
-    this.rr(x + 14, y + h - 9, w - 28, 5, 2.5);
-    ctx.fillStyle = 'rgba(193,39,45,0.9)';
-    ctx.fill();
-    ctx.restore();
   }
 
   button(id, x, y, w, h, label, primary = true) {
@@ -788,16 +814,14 @@ export class Game {
     const lines = [
       'Thanksgiving morning. The farmer has sharpened his fork,',
       'the oven is lit, and Gobbles the turkey is NOT on the menu.',
-      'Run 2,400 m — barnyard, kitchen, dining room — to the Freedom Gate.',
-      'Jump the fences, duck the cleavers, hide in the bushes,',
-      'and whatever you do, do not let him close the gap.',
+      'Run 2,400 m to the Freedom Gate — jump, duck, hide, survive.',
     ];
     lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 228 + i * 23));
     // control chips
     const chipFont = '700 13.5px "Trebuchet MS", Verdana, sans-serif';
-    this.chip(VIEW.width / 2 - 205, 344, 'SPACE / TAP — jump & flap', chipFont, PALETTE.ink, 'rgba(242,160,7,0.35)');
-    this.chip(VIEW.width / 2, 344, '↓ — duck & hide', chipFont, PALETTE.ink, 'rgba(78,122,58,0.30)');
-    this.chip(VIEW.width / 2 + 205, 344, 'P — pause · M — mute', chipFont, PALETTE.ink, 'rgba(193,39,45,0.22)');
+    this.chip(VIEW.width / 2 - 205, 322, 'SPACE / TAP — jump & flap', chipFont, PALETTE.ink, 'rgba(242,160,7,0.35)');
+    this.chip(VIEW.width / 2, 322, '↓ — duck & hide', chipFont, PALETTE.ink, 'rgba(78,122,58,0.30)');
+    this.chip(VIEW.width / 2 + 205, 322, 'P — pause · M — mute', chipFont, PALETTE.ink, 'rgba(193,39,45,0.22)');
     // a soft pulse behind the start button
     const pulse = 0.5 + Math.sin(this.t * 4) * 0.5;
     ctx.save();
@@ -866,6 +890,12 @@ export class Game {
   setupScene(name) {
     if (name === 'title') {
       this.state = 'title';
+      // freeze the parade at a composed scroll: the windmill is out of
+      // frame and the barn hides behind the panel, so nothing crosses
+      // the posed farmer or turkey
+      this.scroll = 3400;
+      this.world.update(this.scroll, 0, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER);
+      this.frozen = true;
       return;
     }
     this.startRun(7);
@@ -904,13 +934,17 @@ export class Game {
       this.stageIndex = 1;
       this.world.update(this.scroll, 1, 1010, ESCAPE_DISTANCE * PX_PER_METER);
       this.aimAtObstacle(['oven']);
-      // slide until the lit window is in frame behind the flaming oven
-      for (let tries = 0; tries < 90; tries++) {
+      // slide until the lit window is in frame behind the flaming oven,
+      // with no table under the turkey (he reads as standing in a tub)
+      for (let tries = 0; tries < 200; tries++) {
         const winX = ((420 - (this.scroll * 0.55) % 1500) + 1500) % 1500 - 260;
         const ovenAhead = this.world.entities.some(
           (e) => e.type === 'oven' && e.x - this.scroll > TURKEY_X + 60 && e.x - this.scroll < TURKEY_X + 320,
         );
-        if (winX > 60 && winX < 640 && ovenAhead) break;
+        const tableClear = !this.world.entities.some(
+          (e) => e.type === 'table' && e.x - this.scroll > TURKEY_X - 110 && e.x - this.scroll < TURKEY_X + 60,
+        );
+        if (winX > 60 && winX < 640 && ovenAhead && tableClear) break;
         this.scroll += 43;
         this.world.update(this.scroll, 1, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER);
       }
