@@ -26,7 +26,7 @@ canvas {
   display: block;
   background: #f28c28;
   border: 3px solid #120a05;
-  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.45);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
 }
 
 .hint {
