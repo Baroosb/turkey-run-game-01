@@ -56,6 +56,7 @@ export class Game {
     this.knives = [];
     this.knifeTimer = 4;
     this.windupT = 0;
+    this.jumpBufferT = 0;
     this.boostT = 0;
     this.popups = [];
     this.particles = [];
@@ -80,6 +81,16 @@ export class Game {
     this.bannerT = 2.1;
   }
 
+  /** Leave the ground: the one jump every input path shares. */
+  jump() {
+    const tk = this.turkey;
+    tk.vy = TUNING.jumpVelocity;
+    tk.grounded = false;
+    tk.flaps = 0;
+    this.sound.jump();
+    this.burst(TURKEY_X - 10, GROUND - 2, ['#c9a06a', '#a97c46'], 5, 90);
+  }
+
   popup(x, y, text, color = PALETTE.paper) {
     this.popups.push({ x, y, text, color, t: 0 });
   }
@@ -101,17 +112,22 @@ export class Game {
   update(dt) {
     if (this.frozen) return; // a posed demo scene: render only, never advance
     this.t += dt;
-    if (this.bannerT > 0) this.bannerT -= dt;
-    this.updatePopupsAndParticles(dt);
+    if (this.input.wasPressed('KeyM')) this.sound.toggleMute(); // mute works in every state
 
     if (this.state === 'title') {
       this.scroll += 26 * dt; // a slow parade behind the title
-      this.world.update(this.scroll, 0, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER - TURKEY_X);
+      // an endless parade: the gate is pushed forever out of reach so it
+      // can never drift into the title backdrop, and the course stays
+      // barnyard-flavoured no matter how long the parade runs
+      this.world.stageOverride = 0;
+      this.world.update(this.scroll, 0, this.scroll / PX_PER_METER, Number.MAX_SAFE_INTEGER);
       this.turkey.runPhase += dt * 9;
       this.handleMenuInput();
       return;
     }
     if (this.state === 'caught' || this.state === 'escaped') {
+      if (this.bannerT > 0) this.bannerT -= dt;
+      this.updatePopupsAndParticles(dt); // the last popup finishes its float
       this.handleMenuInput();
       return;
     }
@@ -124,8 +140,9 @@ export class Game {
       this.state = 'paused';
       return;
     }
-    if (this.input.wasPressed('KeyM')) this.sound.toggleMute();
 
+    if (this.bannerT > 0) this.bannerT -= dt;
+    this.updatePopupsAndParticles(dt);
     this.runTime += dt;
     const tk = this.turkey;
     const distanceM = this.scroll / PX_PER_METER;
@@ -166,18 +183,19 @@ export class Game {
     // play an undrained tap would read as a fresh jump press every frame
     const tapped = this.input.taps.length > 0;
     if (tapped) this.input.taps.length = 0;
+    if (this.jumpBufferT > 0) this.jumpBufferT -= dt;
     if (this.input.wasPressed('ArrowUp', 'KeyW', 'Space') || tapped) {
       if (tk.grounded) {
-        tk.vy = TUNING.jumpVelocity;
-        tk.grounded = false;
-        tk.flaps = 0;
-        this.sound.jump();
-        this.burst(TURKEY_X - 10, GROUND - 2, ['#c9a06a', '#a97c46'], 5, 90);
+        this.jump();
       } else if (tk.flaps < TUNING.maxFlaps) {
         tk.vy = TUNING.flapVelocity;
         tk.flaps++;
         this.sound.flap();
         this.burst(TURKEY_X - 16, GROUND - tk.height - 26, ['#fff6e5', '#e8dcc0'], 4, 70);
+      } else {
+        // no flaps left: remember the press briefly, so a tap a fraction
+        // before landing still becomes a jump instead of being lost
+        this.jumpBufferT = 0.12;
       }
     }
     if (!tk.grounded && wantDuck) tk.vy -= 2600 * dt; // dive
@@ -191,6 +209,10 @@ export class Game {
         tk.vy = 0;
         tk.grounded = true;
         this.burst(TURKEY_X, GROUND - 2, ['#c9a06a'], 6, 80);
+        if (this.jumpBufferT > 0) {
+          this.jumpBufferT = 0;
+          this.jump();
+        }
       }
     }
     tk.runPhase += dt * (tk.grounded ? 13 : 3);
@@ -215,7 +237,10 @@ export class Game {
     } else if (this.boostT > 0) {
       this.gap += TUNING.boostGapGain * dt;
     } else {
-      this.gap -= (0.13 + this.stageIndex * 0.055) * dt;
+      // a slow squeeze only: a clean run must always outlast the farmer —
+      // the real threats are stumbles, mud and knives, with hiding and
+      // cranberries as the recovery, never an invisible timer
+      this.gap -= (0.03 + this.stageIndex * 0.03) * dt;
     }
     this.gap = Math.min(TUNING.maxGap, this.gap);
     if (this.gap < 10 && !this.spottedPlayed) { this.sound.spotted(); this.spottedPlayed = true; }
@@ -338,10 +363,13 @@ export class Game {
         this.windupT -= dt;
         if (this.windupT <= 0) {
           const fx = TURKEY_X - this.gap * 9 + 26;
+          // the knife flies at a standing turkey's chest height (70 px):
+          // ducking slips under it, a real jump clears it, standing still
+          // does not — the same read as the hanging cleaver
           this.knives.push({
             x: fx, y: GROUND - 108, t: 0, dur: 0.78,
             fromX: fx, fromY: GROUND - 108,
-            toX: TURKEY_X + 6, toY: GROUND - this.turkey.height - 40,
+            toX: TURKEY_X + 6, toY: GROUND - 70,
           });
           this.sound.knifeThrow();
         }
@@ -359,7 +387,9 @@ export class Game {
       const p = Math.min(1, k.t / k.dur);
       k.x = k.fromX + (k.toX - k.fromX) * p;
       k.y = k.fromY + (k.toY - k.fromY) * p - Math.sin(p * Math.PI) * 64;
-      if (!k.hitDone && p > 0.82 && Math.abs(k.x - TURKEY_X) < 30 && Math.abs(k.y - (GROUND - this.turkey.height - 38)) < 44) {
+      const kTop = GROUND - this.turkey.height - (this.turkey.ducking ? 62 : 88);
+      const kBottom = GROUND - this.turkey.height;
+      if (!k.hitDone && p > 0.82 && Math.abs(k.x - TURKEY_X) < 30 && k.y > kTop + 4 && k.y < kBottom - 4) {
         k.hitDone = true;
         this.hitTurkey('Carving knife!');
       }
@@ -378,6 +408,8 @@ export class Game {
     if (this.state === 'caught' || this.state === 'escaped') return; // one ending only
     this.state = state;
     this.endReason = reason;
+    this.knives = []; // no frozen knives hanging over the end screen
+    this.windupT = 0;
     this.best = Math.max(this.best, Math.floor(this.score));
     this.sound.stopMusic();
     if (state === 'caught') this.sound.caught();

@@ -23,13 +23,34 @@ canvas.addEventListener('pointerdown', unlock);
 const scene = new URLSearchParams(window.location.search).get('scene');
 if (scene) game.setupScene(scene);
 
+// switching away mid-run pauses the game instead of letting it run blind
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game.state === 'playing') game.state = 'paused';
+});
+
+// a fixed simulation step (1/60 s) under a variable render rate: the same
+// run plays out identically at 30, 60 or 120 Hz, a stalled frame can never
+// teleport the turkey through an obstacle, and a key press is held until
+// the first step that can consume it, so presses are never lost between
+// renders
+const STEP = 1 / 60;
 let last = performance.now();
+let acc = 0;
 function frame(now) {
-  const dt = Math.min(0.033, (now - last) / 1000);
+  let raw = (now - last) / 1000;
   last = now;
-  game.update(dt);
+  if (raw > 0.25) raw = 0.25; // a long stall advances at most a quarter second
+  acc += raw;
+  let stepped = false;
+  while (acc >= STEP) {
+    game.update(STEP);
+    acc -= STEP;
+    if (!stepped) {
+      input.endFrame(); // the press belonged to the first step that saw it
+      stepped = true;
+    }
+  }
   game.render();
-  input.endFrame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

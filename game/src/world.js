@@ -5,7 +5,16 @@
 // enough that ducking into cover is always a real choice. Spawning is driven
 // by a seeded RNG so the demo scenes render the same course every time.
 
+import { STAGES } from './config.js';
+
 export const PX_PER_METER = 24;
+
+/** The stage a course position belongs to, by its distance along the run. */
+function stageIndexForX(x) {
+  const m = x / PX_PER_METER;
+  for (let i = 0; i < STAGES.length; i++) if (m < STAGES[i].until) return i;
+  return STAGES.length - 1;
+}
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -35,6 +44,7 @@ const STAGE_HIDES = ['bush', 'table', 'table'];
 export class World {
   constructor(seed = 20261126) {
     this.rng = mulberry32(seed);
+    this.stageOverride = null; // the title parade pins this to the barnyard
     this.reset();
   }
 
@@ -59,6 +69,10 @@ export class World {
 
   spawnAt(x, stageIndex, distanceM) {
     const rng = this.rng;
+    // an obstacle belongs to the stage it STANDS in, not the stage the
+    // turkey is in when it spawns (spawning runs ~50 m ahead of the turkey,
+    // so the passed stageIndex lags one stage behind near the borders)
+    stageIndex = this.stageOverride ?? stageIndexForX(x);
     const difficulty = Math.min(1, distanceM / 2400);
 
     // a hiding place at least every ~650 px of course
