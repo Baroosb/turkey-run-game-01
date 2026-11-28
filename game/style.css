@@ -1,0 +1,36 @@
+/* Gobble Run — page chrome. The game itself is drawn on the canvas; this
+   file only frames it: a dark autumn page, the canvas centred with a hard
+   shadow, and one line of control hints underneath. */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #241207 radial-gradient(1100px 500px at 50% -10%, #4a2408, #241207);
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 10px;
+}
+
+.stage {
+  width: min(97vw, 1060px);
+  text-align: center;
+}
+
+canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #f28c28;
+  border: 3px solid #120a05;
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.45);
+}
+
+.hint {
+  color: #d9c9a8;
+  font-size: 13.5px;
+  margin: 12px 0 0;
+}
