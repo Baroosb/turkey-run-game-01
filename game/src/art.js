@@ -220,6 +220,39 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
     rect(ctx, barnX + 44, g - 96, 40, 52, '#5d3413');
     line(ctx, barnX + 44, g - 96, barnX + 84, g - 44, 4, '#3f2410');
     line(ctx, barnX + 84, g - 96, barnX + 44, g - 44, 4, '#3f2410');
+    // a windmill turning slowly over the field (mid parallax, own period)
+    const wmX = ((1150 - (scroll * 0.5) % 2350) + 2350) % 2350 - 240;
+    if (wmX > -120 && wmX < W + 40) {
+      ctx.strokeStyle = '#7e4a1e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(wmX - 20, g - 44);
+      ctx.lineTo(wmX, g - 168);
+      ctx.lineTo(wmX + 20, g - 44);
+      ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(wmX - 13, g - 92);
+      ctx.lineTo(wmX + 13, g - 92);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(wmX, g - 172);
+      ctx.rotate(t * 0.35);
+      ctx.strokeStyle = '#8a5a2b';
+      ctx.lineWidth = 5;
+      for (let b = 0; b < 4; b++) {
+        ctx.save();
+        ctx.rotate((b * Math.PI) / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -46);
+        ctx.stroke();
+        rect(ctx, -8, -48, 16, 20, 'rgba(255,246,229,0.85)');
+        ctx.restore();
+      }
+      ctx.restore();
+      circle(ctx, wmX, g - 172, 6, '#5d3413');
+    }
     for (let i = 0; i < 9; i++) {
       const fx = ((i * 128 - (scroll * 0.85) % 1152) + 1152) % 1152 - 96;
       rect(ctx, fx, g - 40, 6, 40, '#9c6b30');
@@ -374,7 +407,6 @@ export function drawBackdrop(ctx, stageIndex, scroll, t) {
     const dx = ((i * 97 - (scroll % 1164)) + 1164) % 1164 - 100;
     ctx.fillRect(dx, g + 22 + (i % 4) * 15, 30, 4);
   }
-  void t;
 }
 
 /* ---------------- obstacles & pickups ---------------- */

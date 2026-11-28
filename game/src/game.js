@@ -106,6 +106,7 @@ export class Game {
 
     if (this.state === 'title') {
       this.scroll += 26 * dt; // a slow parade behind the title
+      this.world.update(this.scroll, 0, this.scroll / PX_PER_METER, ESCAPE_DISTANCE * PX_PER_METER - TURKEY_X);
       this.turkey.runPhase += dt * 9;
       this.handleMenuInput();
       return;
@@ -161,7 +162,11 @@ export class Game {
     // controls
     const wantDuck = this.input.isDown('ArrowDown', 'KeyS');
     tk.ducking = wantDuck && tk.grounded;
-    if (this.input.wasPressed('ArrowUp', 'KeyW', 'Space') || this.input.taps.length > 0) {
+    // consume pointer taps here: menus drain them in other states, but in
+    // play an undrained tap would read as a fresh jump press every frame
+    const tapped = this.input.taps.length > 0;
+    if (tapped) this.input.taps.length = 0;
+    if (this.input.wasPressed('ArrowUp', 'KeyW', 'Space') || tapped) {
       if (tk.grounded) {
         tk.vy = TUNING.jumpVelocity;
         tk.grounded = false;
@@ -216,8 +221,9 @@ export class Game {
     if (this.gap < 10 && !this.spottedPlayed) { this.sound.spotted(); this.spottedPlayed = true; }
     if (this.gap > 16) this.spottedPlayed = false;
 
-    // world + entities
-    this.world.update(this.scroll, this.stageIndex, distanceM, ESCAPE_DISTANCE * PX_PER_METER);
+    // world + entities (the gate is placed a turkey-width early so it
+    // visually reaches the turkey exactly at the 2,400 m mark)
+    this.world.update(this.scroll, this.stageIndex, distanceM, ESCAPE_DISTANCE * PX_PER_METER - TURKEY_X);
     this.updateOvens(dt);
     this.updateEntities();
     this.updateKnives(dt, stageDef);
@@ -280,7 +286,9 @@ export class Game {
       else if (e.type === 'oven') {
         hit = bottom > GROUND - 74 || (this.ovenFlame(e) === 2 && bottom > GROUND - 118);
       } else if (e.type === 'blade') {
-        hit = top < GROUND - 60; // your head meets the cleaver unless you duck
+        // the cleaver hangs ~70 px above the ground: a standing or jumping
+        // turkey (88 px tall) meets it, a ducking one (62 px) slips under
+        hit = GROUND - top > 70;
       }
       if (hit && !e.hitDone) {
         e.hitDone = true;
@@ -323,8 +331,9 @@ export class Game {
   }
 
   updateKnives(dt, stageDef) {
-    // thrown carving knives, stages 2 and 3
-    if (stageDef.knifeEvery > 0 && this.gap < 44 && this.state === 'playing') {
+    // thrown carving knives, stages 2 and 3 — only while the farmer is at
+    // least partly on screen, so a knife never flies in from nowhere
+    if (stageDef.knifeEvery > 0 && this.gap < 36 && this.state === 'playing') {
       if (this.windupT > 0) {
         this.windupT -= dt;
         if (this.windupT <= 0) {
@@ -366,6 +375,7 @@ export class Game {
   }
 
   endRun(state, reason) {
+    if (this.state === 'caught' || this.state === 'escaped') return; // one ending only
     this.state = state;
     this.endReason = reason;
     this.best = Math.max(this.best, Math.floor(this.score));
@@ -450,6 +460,22 @@ export class Game {
         art.drawFarmer(ctx, farmerX, GROUND, { runPhase: tk.runPhase * 1.15, mode: this.farmerMode() }));
     }
 
+    // cranberry-rush speed streaks behind the turkey
+    if (this.boostT > 0 && this.state === 'playing') {
+      ctx.strokeStyle = 'rgba(255,246,229,0.5)';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (let s = 0; s < 5; s++) {
+        const sy = GROUND - tk.height - 18 - s * 17;
+        const len = 34 + ((s * 53) % 40);
+        const sx = TURKEY_X - 52 - ((this.t * 620 + s * 90) % 46);
+        ctx.beginPath();
+        ctx.moveTo(sx - len, sy);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+    }
+
     // the turkey (blink while invincible)
     const blinkOff = tk.invincibleT > 0 && Math.floor(this.t * 14) % 2 === 0;
     if (this.state === 'title') {
@@ -496,6 +522,13 @@ export class Game {
     }
     ctx.globalAlpha = 1;
 
+    // a soft vignette to give the frame depth
+    const vg = ctx.createRadialGradient(VIEW.width / 2, VIEW.height / 2, VIEW.height * 0.42, VIEW.width / 2, VIEW.height / 2, VIEW.height * 0.86);
+    vg.addColorStop(0, 'rgba(24,10,2,0)');
+    vg.addColorStop(1, 'rgba(24,10,2,0.20)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
     if (this.state === 'playing' || this.state === 'paused') this.drawHud();
     if (this.bannerT > 0 && this.state === 'playing') this.drawBanner();
     if (this.state === 'title') this.drawTitle();
@@ -509,55 +542,85 @@ export class Game {
     const distanceM = Math.floor(this.scroll / PX_PER_METER);
 
     // top strip
-    ctx.fillStyle = 'rgba(43,26,18,0.82)';
+    ctx.fillStyle = 'rgba(43,26,18,0.85)';
     ctx.fillRect(0, 0, VIEW.width, 58);
+
+    // score chip + corn counter, left
     ctx.textAlign = 'left';
     ctx.fillStyle = PALETTE.paper;
     ctx.font = '900 21px "Trebuchet MS", Verdana, sans-serif';
-    ctx.fillText('SCORE ' + fmt(this.score), 16, 37);
-    ctx.font = '700 14px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillText('SCORE ' + fmt(this.score), 16, 32);
+    ctx.font = '700 13px "Trebuchet MS", Verdana, sans-serif';
     ctx.fillStyle = '#ffd9a0';
-    ctx.fillText(STAGES[this.stageIndex].name.toUpperCase(), 16, 54 - 2);
+    ctx.fillText(STAGES[this.stageIndex].name.toUpperCase(), 16, 51);
+    art.drawCorn(ctx, 190, 40, false);
+    ctx.fillStyle = PALETTE.paper;
+    ctx.font = '900 16px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillText('× ' + this.cornEaten, 204, 46);
 
-    // distance + progress to the gate
+    // journey progress, centre: one segment per stage, ticks at the stage
+    // gates, a turkey dot riding the fill and a flag at the Freedom Gate
+    const px0 = VIEW.width / 2 - 150, pw = 300;
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.paper;
-    ctx.font = '900 21px "Trebuchet MS", Verdana, sans-serif';
-    ctx.fillText(fmt(distanceM) + ' m / ' + fmt(ESCAPE_DISTANCE) + ' m', VIEW.width / 2, 37);
-    ctx.fillStyle = 'rgba(255,246,229,0.25)';
-    ctx.fillRect(VIEW.width / 2 - 130, 44, 260, 7);
+    ctx.font = '900 19px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillText(fmt(distanceM) + ' m / ' + fmt(ESCAPE_DISTANCE) + ' m', VIEW.width / 2, 26);
+    ctx.fillStyle = 'rgba(255,246,229,0.22)';
+    this.rr(px0, 36, pw, 10, 5);
+    ctx.fill();
     ctx.fillStyle = PALETTE.gold;
-    ctx.fillRect(VIEW.width / 2 - 130, 44, 260 * Math.min(1, distanceM / ESCAPE_DISTANCE), 7);
+    const fillW = pw * Math.min(1, distanceM / ESCAPE_DISTANCE);
+    if (fillW > 2) { this.rr(px0, 36, fillW, 10, 5); ctx.fill(); }
+    ctx.fillStyle = 'rgba(43,26,18,0.65)';
+    for (let s = 1; s < STAGES.length; s++) {
+      const tx = px0 + pw * (STAGES[s - 1].until / ESCAPE_DISTANCE);
+      ctx.fillRect(tx - 1, 34, 2, 14);
+    }
+    // the flag at the gate
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillRect(px0 + pw + 5, 24, 3, 22);
+    ctx.fillStyle = PALETTE.red;
+    ctx.beginPath();
+    ctx.moveTo(px0 + pw + 8, 24); ctx.lineTo(px0 + pw + 22, 29); ctx.lineTo(px0 + pw + 8, 34);
+    ctx.closePath(); ctx.fill();
+    // the turkey dot
+    ctx.fillStyle = PALETTE.paper;
+    ctx.beginPath(); ctx.arc(px0 + fillW, 41, 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a05a24';
+    ctx.beginPath(); ctx.arc(px0 + fillW, 41, 4.2, 0, Math.PI * 2); ctx.fill();
 
-    // hearts
+    // hearts, right
     for (let i = 0; i < TUNING.startHearts; i++) {
       this.drawHeart(VIEW.width - 118 + i * 36, 16, i < this.hearts);
     }
 
-    // farmer gap meter
+    // farmer gap meter: a rounded danger bar under the strip
     const danger = this.gap < 10;
     ctx.textAlign = 'left';
     ctx.font = '900 13px "Trebuchet MS", Verdana, sans-serif';
     ctx.fillStyle = danger ? '#ff6b6b' : '#ffd9a0';
-    ctx.fillText('FARMER', 16, 82);
+    ctx.fillText('FARMER', 16, 84);
     ctx.fillStyle = 'rgba(43,26,18,0.7)';
-    ctx.fillRect(84, 70, 190, 13);
-    ctx.fillStyle = danger ? PALETTE.red : PALETTE.green;
-    ctx.fillRect(86, 72, 186 * Math.min(1, this.gap / TUNING.maxGap), 9);
+    this.rr(84, 71, 196, 15, 7.5);
+    ctx.fill();
+    const frac = Math.min(1, this.gap / TUNING.maxGap);
+    ctx.fillStyle = danger ? PALETTE.red : frac < 0.35 ? PALETTE.gold : PALETTE.green;
+    if (frac > 0.02) { this.rr(86, 73, 192 * frac, 11, 5.5); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,246,229,0.35)';
+    ctx.lineWidth = 1.5;
+    this.rr(84, 71, 196, 15, 7.5);
+    ctx.stroke();
     if (danger) {
       ctx.textAlign = 'center';
       ctx.font = '900 19px "Trebuchet MS", Verdana, sans-serif';
       ctx.fillStyle = PALETTE.red;
-      ctx.fillText("HE'S RIGHT BEHIND YOU!", VIEW.width / 2, 86);
+      ctx.fillText("HE'S RIGHT BEHIND YOU!", VIEW.width / 2, 88);
       ctx.strokeStyle = `rgba(193,39,45,${0.35 + Math.sin(this.t * 10) * 0.2})`;
       ctx.lineWidth = 10;
       ctx.strokeRect(5, 5, VIEW.width - 10, VIEW.height - 10);
     }
     if (this.boostT > 0) {
-      ctx.textAlign = 'right';
-      ctx.font = '900 15px "Trebuchet MS", Verdana, sans-serif';
-      ctx.fillStyle = '#ff9d9d';
-      ctx.fillText('CRANBERRY RUSH!', VIEW.width - 16, 82);
+      this.chip(VIEW.width - 92, 66, 'CRANBERRY RUSH!', '900 14px "Trebuchet MS", Verdana, sans-serif', '#fff6e5', 'rgba(193,39,45,0.88)');
     }
   }
 
@@ -573,39 +636,83 @@ export class Game {
 
   drawBanner() {
     const ctx = this.ctx;
-    const a = Math.min(1, this.bannerT / 0.5, (2.1 - this.bannerT) / 0.4 + 0.2);
+    const a = Math.min(1, this.bannerT / 0.45, (2.1 - this.bannerT) / 0.35);
     ctx.globalAlpha = Math.max(0, Math.min(1, a));
     ctx.textAlign = 'center';
-    ctx.font = '900 40px "Trebuchet MS", Verdana, sans-serif';
+    ctx.font = '900 38px "Trebuchet MS", Verdana, sans-serif';
+    const tw = ctx.measureText(this.bannerText).width;
+    // a ribbon behind the words, with notched tails
+    const bw = tw + 72, bx = VIEW.width / 2 - bw / 2, by = 108, bh = 62;
+    ctx.fillStyle = PALETTE.redDark;
+    ctx.beginPath();
+    ctx.moveTo(bx - 22, by + 12); ctx.lineTo(bx, by + 12); ctx.lineTo(bx, by + bh - 12); ctx.lineTo(bx - 22, by + bh - 12); ctx.lineTo(bx - 10, by + bh / 2);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(bx + bw + 22, by + 12); ctx.lineTo(bx + bw, by + 12); ctx.lineTo(bx + bw, by + bh - 12); ctx.lineTo(bx + bw + 22, by + bh - 12); ctx.lineTo(bx + bw + 10, by + bh / 2);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = PALETTE.red;
+    this.rr(bx, by, bw, bh, 10);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 3;
+    this.rr(bx, by, bw, bh, 10);
+    ctx.stroke();
     ctx.fillStyle = PALETTE.paper;
-    ctx.strokeStyle = 'rgba(43,26,18,0.9)';
-    ctx.lineWidth = 8;
-    const y = 150;
-    ctx.strokeText(this.bannerText, VIEW.width / 2, y);
-    ctx.fillText(this.bannerText, VIEW.width / 2, y);
+    ctx.fillText(this.bannerText, VIEW.width / 2, by + 44);
     ctx.globalAlpha = 1;
+  }
+
+  /** Rounded-rect path (falls back to a plain rect on old engines). */
+  rr(x, y, w, h, r) {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+    else ctx.rect(x, y, w, h);
   }
 
   panel(x, y, w, h, fill) {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(20,12,8,0.55)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+    ctx.save();
+    ctx.shadowColor = 'rgba(20,10,4,0.45)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
     ctx.fillStyle = fill;
-    ctx.fillRect(x, y, w, h);
+    this.rr(x, y, w, h, 18);
+    ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = PALETTE.ink;
     ctx.lineWidth = 3;
-    ctx.strokeRect(x, y, w, h);
+    this.rr(x, y, w, h, 18);
+    ctx.stroke();
+    // the red ribbon along the panel's foot
+    ctx.save();
+    this.rr(x + 14, y + h - 9, w - 28, 5, 2.5);
     ctx.fillStyle = 'rgba(193,39,45,0.9)';
-    ctx.fillRect(x, y + h - 8, w, 8);
+    ctx.fill();
+    ctx.restore();
   }
 
   button(id, x, y, w, h, label, primary = true) {
     const ctx = this.ctx;
+    ctx.save();
+    ctx.shadowColor = 'rgba(20,10,4,0.4)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 4;
     ctx.fillStyle = primary ? PALETTE.red : PALETTE.paper;
-    ctx.fillRect(x, y, w, h);
+    this.rr(x, y, w, h, h / 2);
+    ctx.fill();
+    ctx.restore();
+    if (primary) {
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      this.rr(x + 3, y + h - 12, w - 6, 9, 4.5);
+      ctx.fill();
+    }
     ctx.strokeStyle = PALETTE.ink;
     ctx.lineWidth = 3;
-    ctx.strokeRect(x, y, w, h);
+    this.rr(x, y, w, h, h / 2);
+    ctx.stroke();
     ctx.fillStyle = primary ? PALETTE.paper : PALETTE.ink;
     ctx.font = '900 20px "Trebuchet MS", Verdana, sans-serif';
     ctx.textAlign = 'center';
@@ -613,16 +720,38 @@ export class Game {
     this.buttons.push({ id, x, y, w, h });
   }
 
+  /** A small rounded chip with centred text; returns its width. */
+  chip(cx, y, text, font, fg, bg) {
+    const ctx = this.ctx;
+    ctx.font = font;
+    const w = ctx.measureText(text).width + 26;
+    ctx.fillStyle = bg;
+    this.rr(cx - w / 2, y, w, 27, 13.5);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, cx, y + 19);
+    return w;
+  }
+
   drawTitle() {
     const ctx = this.ctx;
     this.panel(180, 62, 600, 416, 'rgba(255,246,229,0.96)');
     ctx.textAlign = 'center';
+    // the logo: a gold drop-shadow under a deep-red wordmark
+    ctx.font = '900 66px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillStyle = PALETTE.gold;
+    ctx.fillText('GOBBLE RUN', VIEW.width / 2 + 3, 152);
     ctx.fillStyle = PALETTE.redDark;
-    ctx.font = '900 64px "Trebuchet MS", Verdana, sans-serif';
     ctx.fillText('GOBBLE RUN', VIEW.width / 2, 148);
+    // subtitle on a red ribbon
+    ctx.fillStyle = PALETTE.red;
+    this.rr(VIEW.width / 2 - 205, 164, 410, 30, 15);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.paper;
+    ctx.font = '900 16px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillText('THE GREAT THANKSGIVING ESCAPE', VIEW.width / 2, 185);
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = '900 19px "Trebuchet MS", Verdana, sans-serif';
-    ctx.fillText('THE GREAT THANKSGIVING ESCAPE', VIEW.width / 2, 180);
     ctx.font = '600 16.5px "Trebuchet MS", Verdana, sans-serif';
     const lines = [
       'Thanksgiving morning. The farmer has sharpened his fork,',
@@ -631,14 +760,25 @@ export class Game {
       'Jump the fences, duck the cleavers, hide in the bushes,',
       'and whatever you do, do not let him close the gap.',
     ];
-    lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 216 + i * 23));
-    ctx.font = '700 14px "Trebuchet MS", Verdana, sans-serif';
-    ctx.fillStyle = PALETTE.redDark;
-    ctx.fillText('SPACE / ↑ jump · mid-air again = flap ×2 · ↓ duck & hide · P pause · M mute', VIEW.width / 2, 348);
-    this.button('start', VIEW.width / 2 - 110, 372, 220, 52, 'START RUNNING');
+    lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 228 + i * 23));
+    // control chips
+    const chipFont = '700 13.5px "Trebuchet MS", Verdana, sans-serif';
+    this.chip(VIEW.width / 2 - 205, 344, 'SPACE / TAP — jump & flap', chipFont, PALETTE.ink, 'rgba(242,160,7,0.35)');
+    this.chip(VIEW.width / 2, 344, '↓ — duck & hide', chipFont, PALETTE.ink, 'rgba(78,122,58,0.30)');
+    this.chip(VIEW.width / 2 + 205, 344, 'P — pause · M — mute', chipFont, PALETTE.ink, 'rgba(193,39,45,0.22)');
+    // a soft pulse behind the start button
+    const pulse = 0.5 + Math.sin(this.t * 4) * 0.5;
+    ctx.save();
+    ctx.shadowColor = `rgba(193,39,45,${0.35 + pulse * 0.35})`;
+    ctx.shadowBlur = 18 + pulse * 14;
+    ctx.fillStyle = PALETTE.red;
+    this.rr(VIEW.width / 2 - 110, 384, 220, 52, 26);
+    ctx.fill();
+    ctx.restore();
+    this.button('start', VIEW.width / 2 - 110, 384, 220, 52, 'START RUNNING');
     ctx.fillStyle = PALETTE.ink;
     ctx.font = '700 14px "Trebuchet MS", Verdana, sans-serif';
-    ctx.fillText(this.best > 0 ? 'Best score so far: ' + fmt(this.best) : 'Tip: corn is points, cranberries are speed, golden corn heals.', VIEW.width / 2, 452);
+    ctx.fillText(this.best > 0 ? 'Best score so far: ' + fmt(this.best) : 'Tip: corn is points, cranberries are speed, golden corn heals.', VIEW.width / 2, 460);
   }
 
   drawPause() {
@@ -669,18 +809,18 @@ export class Game {
       ctx.fillText('So close to freedom. The oven stays empty tonight…', VIEW.width / 2, 228);
       ctx.fillText('well, emptier.', VIEW.width / 2, 250);
     }
-    ctx.font = '900 20px "Trebuchet MS", Verdana, sans-serif';
-    const statsY = escaped ? 268 : 290;
+    ctx.font = '900 24px "Trebuchet MS", Verdana, sans-serif';
+    const statsY = escaped ? 262 : 284;
     ctx.fillText('SCORE  ' + fmt(this.score), VIEW.width / 2, statsY);
-    ctx.font = '700 16px "Trebuchet MS", Verdana, sans-serif';
-    ctx.fillText(
-      'Distance ' + fmt(distanceM) + ' m   ·   Corn eaten ' + this.cornEaten + '   ·   Time ' + this.runTime.toFixed(1) + ' s',
-      VIEW.width / 2, statsY + 28,
-    );
+    // the run's numbers as three stat chips
+    const chipFont = '700 14.5px "Trebuchet MS", Verdana, sans-serif';
+    this.chip(VIEW.width / 2 - 168, statsY + 14, 'DISTANCE  ' + fmt(distanceM) + ' m', chipFont, PALETTE.ink, 'rgba(242,160,7,0.35)');
+    this.chip(VIEW.width / 2, statsY + 14, 'CORN  ' + this.cornEaten, chipFont, PALETTE.ink, 'rgba(78,122,58,0.30)');
+    this.chip(VIEW.width / 2 + 168, statsY + 14, 'TIME  ' + this.runTime.toFixed(1) + ' s', chipFont, PALETTE.ink, 'rgba(193,39,45,0.20)');
     if (Math.floor(this.score) >= this.best && this.best > 0) {
       ctx.fillStyle = PALETTE.gold;
       ctx.font = '900 15px "Trebuchet MS", Verdana, sans-serif';
-      ctx.fillText('★ NEW BEST ★', VIEW.width / 2, statsY + 54);
+      ctx.fillText('★ NEW BEST ★', VIEW.width / 2, statsY + 62);
     }
     this.button('restart', VIEW.width / 2 - 100, 356, 200, 50, 'RUN AGAIN');
     ctx.fillStyle = PALETTE.ink;
